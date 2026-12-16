@@ -32,12 +32,8 @@
       padding-bottom: 84px;
     }
     .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
+      position: sticky; top: 0; z-index: 20;
+      display: flex; align-items: center; justify-content: space-between;
       padding: 12px 16px;
       background: rgba(147, 197, 253, 0.92);
       backdrop-filter: blur(10px);
@@ -68,6 +64,7 @@
       appearance: none; border: none; border-radius: 10px; padding: 9px 13px;
       font-size: 13px; font-weight: 700; cursor: pointer; color: #ffffff; background: var(--sky);
     }
+    .btn:disabled { opacity: 0.6; cursor: wait; }
     .btn.secondary { background: var(--card-2); color: var(--text); border: 1px solid var(--border); }
     .btn.warn { background: var(--gold); color: var(--text); }
     .row { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -135,12 +132,14 @@
     <div class="card">
       <div class="card-title">
         <span>График отключений (очередь 4.2)</span>
-        <span class="muted">Сегодня</span>
+        <span class="muted" id="syncStatusLabel">Svitlo_Kyiv_Region</span>
       </div>
       <div id="scheduleList" class="slot-list"></div>
+      <div id="rawSourceLine" class="muted" style="margin-top: 8px; font-size: 12px;"></div>
       <div class="row" style="margin-top: 12px;">
-        <button class="btn" onclick="switchTab('schedule')">Обновить график</button>
-        <button class="btn secondary" onclick="requestNotifPermission()">Включить уведомления</button>
+        <button id="syncBtn" class="btn" onclick="syncScheduleFromTelegram()">Обновить из Telegram</button>
+        <button class="btn secondary" onclick="switchTab('schedule')">Ввести вручную</button>
+        <button class="btn secondary" onclick="requestNotifPermission()">Уведомления</button>
       </div>
     </div>
 
@@ -168,12 +167,12 @@
 
   <section id="tab-schedule" class="container">
     <div class="card">
-      <div class="card-title">Вставить текст графика (очередь 4.2)</div>
-      <div class="muted">Вставьте сообщение из <code>Svitlo_Kyiv_Region</code> или напишите интервалы вручную (<code>08:00–12:00, 17:00–21:00</code>).</div>
+      <div class="card-title">Ручная правка графика (очередь 4.2)</div>
+      <div class="muted">Если в канале нестандартный формат или картинка — вставьте текст сюда (<code>08:00–12:00, 17:00–21:00</code>).</div>
       <textarea id="rawScheduleInput" rows="4" placeholder="Например: Черга 4.2: 08:30–12:30, 18:00–22:00"></textarea>
       <div class="row" style="margin-top: 10px;">
         <button class="btn" onclick="applyScheduleText()">Сохранить график 4.2</button>
-        <button class="btn secondary" onclick="resetDefaultSchedule()">Сбросить по умолчанию</button>
+        <button class="btn secondary" onclick="syncScheduleFromTelegram()">Подтянуть из Telegram</button>
       </div>
     </div>
 
@@ -187,7 +186,7 @@
     <div class="card">
       <div class="card-title">Установка на Android (PWA)</div>
       <div class="muted" style="line-height: 1.5;">
-        1. Откройте ссылку приложения в <b>Google Chrome</b> на Android.<br/>
+        1. Откройте <b>domarx-app.vercel.app</b> в <b>Google Chrome</b> на Android.<br/>
         2. Нажмите меню <b>⋮</b> → <b>«Добавить на главный экран»</b> или <b>«Установить приложение»</b>.<br/>
         3. Значок <b>DOMARX</b> появится на рабочем столе.
       </div>
@@ -215,9 +214,11 @@
       { start: '18:00', end: '22:00' }
     ];
 
-    let state = JSON.parse(localStorage.getItem('domarx_state_v1') || 'null') || {
+    let state = JSON.parse(localStorage.getItem('domarx_state_v2') || 'null') || {
       gridOnline: true,
       slots: DEFAULT_SLOTS,
+      rawLine: '',
+      lastSync: '',
       temps: { living: 21.5, bed: 20.2, out: -1.0 },
       logs: [{ time: 'Сегодня', text: 'Приложение Domarx инициализировано для очереди 4.2' }],
       notifiedKeys: []
@@ -240,7 +241,7 @@
       });
     }
 
-    function saveState() { localStorage.setItem('domarx_state_v1', JSON.stringify(state)); }
+    function saveState() { localStorage.setItem('domarx_state_v2', JSON.stringify(state)); }
 
     function addLog(text) {
       const nowStr = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
@@ -259,6 +260,38 @@
       document.querySelector(`.nav-btn[data-tab="${tabName}"]`).classList.add('active');
     }
 
+    async function syncScheduleFromTelegram(silent = false) {
+      const btn = document.getElementById('syncBtn');
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch('/api/schedule');
+        const data = await res.json();
+        if (data.slots && data.slots.length > 0) {
+          const oldJson = JSON.stringify(state.slots);
+          const newJson = JSON.stringify(data.slots);
+          state.slots = data.slots;
+          state.rawLine = data.rawLine || '';
+          state.lastSync = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+          saveState();
+          if (oldJson !== newJson) {
+            const msg = 'Обновлён график 4.2 из Svitlo_Kyiv_Region: ' + data.slots.map(s => `${s.start}–${s.end}`).join(', ');
+            addLog(msg);
+            showAlert(msg);
+            triggerBrowserNotification('Domarx · Новый график 4.2', msg);
+          } else if (!silent) {
+            showAlert('График 4.2 актуален (' + state.lastSync + ')');
+          }
+        } else if (!silent) {
+          showAlert('В последних постах канала не найдены текстовые часы для 4.2 (возможно, график картинкой).');
+        }
+      } catch (e) {
+        if (!silent) showAlert('Ошибка связи с парсером: ' + e.message);
+      } finally {
+        if (btn) btn.disabled = false;
+        renderAll();
+      }
+    }
+
     function toggleGridStatus() {
       state.gridOnline = !state.gridOnline;
       const msg = state.gridOnline
@@ -271,26 +304,20 @@
 
     function applyScheduleText() {
       const raw = document.getElementById('rawScheduleInput').value || '';
-      const matches = [...raw.matchAll(/(\d{1,2}:\d{2})\s*[–—\-]\s*(\d{1,2}:\d{2})/g)];
+      const matches = [...raw.matchAll(/(\d{1,2}[:.]\d{2})\s*[–—\-]\s*(\d{1,2}[:.]\d{2})/g)];
       if (!matches.length) {
         showAlert('Не найдены интервалы времени вида 08:00–12:00');
         return;
       }
       state.slots = matches.map(m => ({
-        start: m[1].padStart(5, '0'),
-        end: m[2].padStart(5, '0')
+        start: m[1].replace('.', ':').padStart(5, '0'),
+        end: m[2].replace('.', ':').padStart(5, '0')
       }));
+      state.rawLine = 'Введено вручную';
       saveState();
-      addLog('Обновлён график очереди 4.2 (' + state.slots.length + ' интерв.)');
+      addLog('Обновлён график очереди 4.2 вручную (' + state.slots.length + ' интерв.)');
       showAlert('График очереди 4.2 сохранён');
       switchTab('home');
-    }
-
-    function resetDefaultSchedule() {
-      state.slots = [...DEFAULT_SLOTS];
-      saveState();
-      addLog('Восстановлен базовый график очереди 4.2');
-      renderAll();
     }
 
     function requestNotifPermission() {
@@ -373,6 +400,12 @@
         subText.textContent = 'Внешняя сеть отсутствует · Очередь 4.2';
       }
 
+      document.getElementById('syncStatusLabel').textContent =
+        state.lastSync ? `Синхр.: ${state.lastSync}` : 'Svitlo_Kyiv_Region';
+
+      document.getElementById('rawSourceLine').textContent =
+        state.rawLine ? `Источник: ${state.rawLine}` : '';
+
       const listHtml = state.slots.length
         ? state.slots.map(s => `<div class="slot"><span><b>${s.start} – ${s.end}</b></span><span class="badge">Очередь 4.2</span></div>`).join('')
         : '<div class="muted">Интервалы не заданы</div>';
@@ -395,8 +428,10 @@
     }
 
     renderAll();
+    syncScheduleFromTelegram(true);
     checkPlannedAlerts();
     setInterval(() => { renderAll(); checkPlannedAlerts(); }, 30000);
+    setInterval(() => { syncScheduleFromTelegram(true); }, 300000);
   </script>
 </body>
 </html>
