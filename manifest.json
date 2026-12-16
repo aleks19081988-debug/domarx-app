@@ -1,0 +1,18 @@
+{
+  "name": "Domarx",
+  "short_name": "Domarx",
+  "description": "Персональный умный дом Domarx: контроль света, график отключения очереди 4.2 и температуры.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#93c5fd",
+  "theme_color": "#93c5fd",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

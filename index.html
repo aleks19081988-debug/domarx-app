@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Domarx — Умный дом</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#93c5fd" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <style>
+    :root {
+      --bg-grad: linear-gradient(180deg, #9ecbff 0%, #84bbf9 100%);
+      --card: #f8fbff;
+      --card-2: #e6f0fd;
+      --text: #172536;
+      --muted: #475569;
+      --sky: #1d4ed8;
+      --gold: #fbbf24;
+      --ok: #15803d;
+      --ok-bg: rgba(34, 197, 94, 0.18);
+      --err: #b91c1c;
+      --err-bg: rgba(239, 68, 68, 0.16);
+      --border: rgba(23, 37, 54, 0.14);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg-grad);
+      color: var(--text);
+      padding-bottom: 84px;
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: rgba(147, 197, 253, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand img { width: 38px; height: 38px; border-radius: 10px; border: 1.5px solid var(--text); }
+    .brand-title { font-weight: 800; font-size: 17px; letter-spacing: 0.4px; }
+    .brand-sub { font-size: 12px; color: var(--muted); }
+    .pill {
+      font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 999px;
+      background: var(--card); color: var(--text); border: 1px solid var(--border);
+    }
+    .container { max-width: 680px; margin: 0 auto; padding: 14px 16px; display: none; }
+    .container.active { display: block; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 16px; margin-bottom: 14px; box-shadow: 0 6px 18px rgba(23, 37, 54, 0.08);
+    }
+    .card-title { font-size: 15px; font-weight: 700; margin: 0 0 10px; display: flex; align-items: center; justify-content: space-between; }
+    .status-banner {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 14px; border-radius: 12px; background: var(--card-2); margin-bottom: 12px; border: 1px solid var(--border);
+    }
+    .status-main { font-size: 18px; font-weight: 700; }
+    .status-note { font-size: 13px; color: var(--muted); margin-top: 3px; }
+    .btn {
+      appearance: none; border: none; border-radius: 10px; padding: 9px 13px;
+      font-size: 13px; font-weight: 700; cursor: pointer; color: #ffffff; background: var(--sky);
+    }
+    .btn.secondary { background: var(--card-2); color: var(--text); border: 1px solid var(--border); }
+    .btn.warn { background: var(--gold); color: var(--text); }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .slot-list { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+    .slot {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 12px; border-radius: 10px; background: var(--card-2); border: 1px solid var(--border); font-size: 14px;
+    }
+    .badge { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 6px; background: rgba(251, 191, 36, 0.28); color: var(--text); }
+    .badge.ok { background: var(--ok-bg); color: var(--ok); }
+    .badge.off { background: var(--err-bg); color: var(--err); }
+    .temp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    @media (max-width: 520px) { .temp-grid { grid-template-columns: 1fr; } }
+    .temp-box { background: var(--card-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+    .temp-zone { font-size: 12px; color: var(--muted); }
+    .temp-val { font-size: 22px; font-weight: 800; margin-top: 4px; color: var(--sky); }
+    textarea {
+      width: 100%; background: var(--card-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px; font-size: 13px; margin-top: 6px;
+    }
+    .log-item { padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+    .log-item:last-child { border-bottom: none; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .bottom-nav {
+      position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(3, 1fr);
+      background: rgba(147, 197, 253, 0.96); backdrop-filter: blur(10px); border-top: 1px solid var(--border); z-index: 30;
+    }
+    .nav-btn { background: none; border: none; color: var(--muted); padding: 11px 6px; font-size: 12px; font-weight: 700; cursor: pointer; }
+    .nav-btn.active { color: var(--text); background: rgba(255, 255, 255, 0.45); }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand">
+      <img src="icon.svg" alt="Domarx" />
+      <div>
+        <div class="brand-title">DOMARX</div>
+        <div class="brand-sub">Очередь 4.2 · Умный дом</div>
+      </div>
+    </div>
+    <span id="clockPill" class="pill">--:--</span>
+  </div>
+
+  <section id="tab-home" class="container active">
+    <div class="card">
+      <div class="card-title">
+        <span>Состояние света и сети</span>
+        <span id="gridBadge" class="badge ok">СЕТЬ ЕСТЬ</span>
+      </div>
+      <div class="status-banner">
+        <div>
+          <div id="gridMainText" class="status-main">Питание от городской сети</div>
+          <div id="gridSubText" class="status-note">Инвертор / батарея в резерве · Очередь 4.2</div>
+        </div>
+        <button class="btn secondary" onclick="toggleGridStatus()">Переключить факт</button>
+      </div>
+      <div class="row">
+        <button class="btn warn" onclick="sendTestAlert('planned_off')">Тест: за 15 мин отключение</button>
+        <button class="btn secondary" onclick="sendTestAlert('actual_off')">Тест: пропал свет</button>
+        <button class="btn secondary" onclick="sendTestAlert('actual_on')">Тест: дали свет</button>
+      </div>
+      <div id="alertBanner" class="muted" style="margin-top: 10px;">Оповещения готовы. Разрешите уведомления в браузере для напоминаний.</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>График отключений (очередь 4.2)</span>
+        <span class="muted">Сегодня</span>
+      </div>
+      <div id="scheduleList" class="slot-list"></div>
+      <div class="row" style="margin-top: 12px;">
+        <button class="btn" onclick="switchTab('schedule')">Обновить график</button>
+        <button class="btn secondary" onclick="requestNotifPermission()">Включить уведомления</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Температура: комнаты и улица</span>
+        <span class="muted">Базовые показания</span>
+      </div>
+      <div class="temp-grid">
+        <div class="temp-box">
+          <div class="temp-zone">Гостиная</div>
+          <div class="temp-val" id="tLiving">21.5 °C</div>
+        </div>
+        <div class="temp-box">
+          <div class="temp-zone">Спальня</div>
+          <div class="temp-val" id="tBed">20.2 °C</div>
+        </div>
+        <div class="temp-box">
+          <div class="temp-zone">На улице</div>
+          <div class="temp-val" id="tOut">-1.0 °C</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-schedule" class="container">
+    <div class="card">
+      <div class="card-title">Вставить текст графика (очередь 4.2)</div>
+      <div class="muted">Вставьте сообщение из <code>Svitlo_Kyiv_Region</code> или напишите интервалы вручную (<code>08:00–12:00, 17:00–21:00</code>).</div>
+      <textarea id="rawScheduleInput" rows="4" placeholder="Например: Черга 4.2: 08:30–12:30, 18:00–22:00"></textarea>
+      <div class="row" style="margin-top: 10px;">
+        <button class="btn" onclick="applyScheduleText()">Сохранить график 4.2</button>
+        <button class="btn secondary" onclick="resetDefaultSchedule()">Сбросить по умолчанию</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Активные интервалы очереди 4.2</div>
+      <div id="scheduleEditorList" class="slot-list"></div>
+    </div>
+  </section>
+
+  <section id="tab-log" class="container">
+    <div class="card">
+      <div class="card-title">Установка на Android (PWA)</div>
+      <div class="muted" style="line-height: 1.5;">
+        1. Откройте ссылку приложения в <b>Google Chrome</b> на Android.<br/>
+        2. Нажмите меню <b>⋮</b> → <b>«Добавить на главный экран»</b> или <b>«Установить приложение»</b>.<br/>
+        3. Значок <b>DOMARX</b> появится на рабочем столе.
+      </div>
+      <div class="row" style="margin-top: 10px;">
+        <button id="installBtn" class="btn" style="display:none;" onclick="installPWA()">Установить приложение</button>
+        <button class="btn secondary" onclick="clearLog()">Очистить журнал</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Журнал событий и уведомлений</div>
+      <div id="eventLog"></div>
+    </div>
+  </section>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-tab="home" onclick="switchTab('home')">Главная</button>
+    <button class="nav-btn" data-tab="schedule" onclick="switchTab('schedule')">График 4.2</button>
+    <button class="nav-btn" data-tab="log" onclick="switchTab('log')">Журнал</button>
+  </nav>
+
+  <script>
+    const DEFAULT_SLOTS = [
+      { start: '08:00', end: '12:00' },
+      { start: '18:00', end: '22:00' }
+    ];
+
+    let state = JSON.parse(localStorage.getItem('domarx_state_v1') || 'null') || {
+      gridOnline: true,
+      slots: DEFAULT_SLOTS,
+      temps: { living: 21.5, bed: 20.2, out: -1.0 },
+      logs: [{ time: 'Сегодня', text: 'Приложение Domarx инициализировано для очереди 4.2' }],
+      notifiedKeys: []
+    };
+
+    let deferredPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      const btn = document.getElementById('installBtn');
+      if (btn) btn.style.display = 'inline-block';
+    });
+
+    function installPWA() {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      deferredPrompt.userChoice.finally(() => {
+        deferredPrompt = null;
+        document.getElementById('installBtn').style.display = 'none';
+      });
+    }
+
+    function saveState() { localStorage.setItem('domarx_state_v1', JSON.stringify(state)); }
+
+    function addLog(text) {
+      const nowStr = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+      state.logs.unshift({ time: nowStr, text });
+      if (state.logs.length > 50) state.logs.pop();
+      saveState();
+      renderAll();
+    }
+
+    function clearLog() { state.logs = []; saveState(); renderAll(); }
+
+    function switchTab(tabName) {
+      document.querySelectorAll('.container').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+      document.getElementById('tab-' + tabName).classList.add('active');
+      document.querySelector(`.nav-btn[data-tab="${tabName}"]`).classList.add('active');
+    }
+
+    function toggleGridStatus() {
+      state.gridOnline = !state.gridOnline;
+      const msg = state.gridOnline
+        ? 'Факт: свет появился (питание от сети восстановлено)'
+        : 'Факт: пропал свет (переход на резерв/батарею)';
+      addLog(msg);
+      showAlert(msg);
+      triggerBrowserNotification('Domarx · Статус света', msg);
+    }
+
+    function applyScheduleText() {
+      const raw = document.getElementById('rawScheduleInput').value || '';
+      const matches = [...raw.matchAll(/(\d{1,2}:\d{2})\s*[–—\-]\s*(\d{1,2}:\d{2})/g)];
+      if (!matches.length) {
+        showAlert('Не найдены интервалы времени вида 08:00–12:00');
+        return;
+      }
+      state.slots = matches.map(m => ({
+        start: m[1].padStart(5, '0'),
+        end: m[2].padStart(5, '0')
+      }));
+      saveState();
+      addLog('Обновлён график очереди 4.2 (' + state.slots.length + ' интерв.)');
+      showAlert('График очереди 4.2 сохранён');
+      switchTab('home');
+    }
+
+    function resetDefaultSchedule() {
+      state.slots = [...DEFAULT_SLOTS];
+      saveState();
+      addLog('Восстановлен базовый график очереди 4.2');
+      renderAll();
+    }
+
+    function requestNotifPermission() {
+      if (!('Notification' in window)) {
+        showAlert('Браузер не поддерживает системные уведомления');
+        return;
+      }
+      Notification.requestPermission().then(perm => {
+        const txt = perm === 'granted'
+          ? 'Уведомления в браузере разрешены'
+          : 'Уведомления не разрешены — проверьте настройки сайта';
+        showAlert(txt);
+        addLog(txt);
+      });
+    }
+
+    function triggerBrowserNotification(title, body) {
+      if ('Notification' in window && Notification.permission === 'granted') {
+        try { new Notification(title, { body, icon: 'icon.svg' }); } catch (err) {}
+      }
+    }
+
+    function sendTestAlert(kind) {
+      const slot = state.slots[0] || { start: '18:00', end: '22:00' };
+      let msg = '';
+      if (kind === 'planned_off') msg = `Плановое отключение через 15 мин (очередь 4.2, ${slot.start}–${slot.end})`;
+      else if (kind === 'actual_off') msg = 'Факт: пропал свет по внешней сети';
+      else msg = 'Факт: свет появился по внешней сети';
+      showAlert(msg);
+      addLog('Тест: ' + msg);
+      triggerBrowserNotification('Domarx', msg);
+    }
+
+    function showAlert(msg) {
+      const el = document.getElementById('alertBanner');
+      if (el) el.textContent = msg;
+    }
+
+    function checkPlannedAlerts() {
+      const now = new Date();
+      const curMins = now.getHours() * 60 + now.getMinutes();
+      const todayKey = now.toISOString().slice(0, 10);
+
+      state.slots.forEach(s => {
+        const [sh, sm] = s.start.split(':').map(Number);
+        const startMins = sh * 60 + sm;
+        const diff = startMins - curMins;
+        if (diff > 0 && diff <= 15) {
+          const notifKey = `${todayKey}_${s.start}_15m`;
+          if (!state.notifiedKeys.includes(notifKey)) {
+            state.notifiedKeys.push(notifKey);
+            saveState();
+            const msg = `Через ${diff} мин плановое отключение света (очередь 4.2, ${s.start}–${s.end})`;
+            showAlert(msg);
+            addLog(msg);
+            triggerBrowserNotification('Domarx · График 4.2', msg);
+          }
+        }
+      });
+    }
+
+    function renderAll() {
+      const now = new Date();
+      document.getElementById('clockPill').textContent =
+        now.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+
+      const badge = document.getElementById('gridBadge');
+      const mainText = document.getElementById('gridMainText');
+      const subText = document.getElementById('gridSubText');
+
+      if (state.gridOnline) {
+        badge.textContent = 'СЕТЬ ЕСТЬ';
+        badge.className = 'badge ok';
+        mainText.textContent = 'Питание от городской сети';
+        subText.textContent = 'Резерв готов · Очередь 4.2';
+      } else {
+        badge.textContent = 'СВЕТА НЕТ';
+        badge.className = 'badge off';
+        mainText.textContent = 'Питание от резерва / батареи';
+        subText.textContent = 'Внешняя сеть отсутствует · Очередь 4.2';
+      }
+
+      const listHtml = state.slots.length
+        ? state.slots.map(s => `<div class="slot"><span><b>${s.start} – ${s.end}</b></span><span class="badge">Очередь 4.2</span></div>`).join('')
+        : '<div class="muted">Интервалы не заданы</div>';
+
+      document.getElementById('scheduleList').innerHTML = listHtml;
+      document.getElementById('scheduleEditorList').innerHTML = listHtml;
+
+      document.getElementById('tLiving').textContent = state.temps.living.toFixed(1) + ' °C';
+      document.getElementById('tBed').textContent = state.temps.bed.toFixed(1) + ' °C';
+      document.getElementById('tOut').textContent = state.temps.out.toFixed(1) + ' °C';
+
+      const logEl = document.getElementById('eventLog');
+      logEl.innerHTML = state.logs.length
+        ? state.logs.map(l => `<div class="log-item"><span class="muted">[${l.time}]</span> ${l.text}</div>`).join('')
+        : '<div class="muted">Журнал пуст</div>';
+    }
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
+    renderAll();
+    checkPlannedAlerts();
+    setInterval(() => { renderAll(); checkPlannedAlerts(); }, 30000);
+  </script>
+</body>
+</html>
