@@ -122,11 +122,12 @@
         <button class="btn secondary" onclick="toggleGridStatus()">Переключить факт</button>
       </div>
       <div class="row">
-        <button class="btn warn" onclick="sendTestAlert('planned_off')">Тест: за 15 мин отключение</button>
-        <button class="btn secondary" onclick="sendTestAlert('actual_off')">Тест: пропал свет</button>
-        <button class="btn secondary" onclick="sendTestAlert('actual_on')">Тест: дали свет</button>
+        <button class="btn warn" onclick="sendTestAlert('planned_off')">Тест: за 15 мин откл.</button>
+        <button class="btn warn" onclick="sendTestAlert('planned_on')">Тест: скоро вкл.</button>
+        <button class="btn secondary" onclick="sendTestAlert('actual_off')">Факт: нет света</button>
+        <button class="btn secondary" onclick="sendTestAlert('actual_on')">Факт: есть свет</button>
       </div>
-      <div id="alertBanner" class="muted" style="margin-top: 10px;">Оповещения готовы. Разрешите уведомления в браузере для напоминаний.</div>
+      <div id="alertBanner" class="muted" style="margin-top: 10px;">Оповещения готовы: за 15 мин до отключения и включения по графику 4.2.</div>
     </div>
 
     <div class="card">
@@ -168,7 +169,7 @@
   <section id="tab-schedule" class="container">
     <div class="card">
       <div class="card-title">Ручная правка графика (очередь 4.2)</div>
-      <div class="muted">Если в канале нестандартный формат или картинка — вставьте текст сюда (<code>08:00–12:00, 17:00–21:00</code>).</div>
+      <div class="muted">Вставьте текст из канала или напишите интервалы вручную (<code>08:00–12:00, 17:00–21:00</code>).</div>
       <textarea id="rawScheduleInput" rows="4" placeholder="Например: Черга 4.2: 08:30–12:30, 18:00–22:00"></textarea>
       <div class="row" style="margin-top: 10px;">
         <button class="btn" onclick="applyScheduleText()">Сохранить график 4.2</button>
@@ -282,7 +283,7 @@
             showAlert('График 4.2 актуален (' + state.lastSync + ')');
           }
         } else if (!silent) {
-          showAlert('В последних постах канала не найдены текстовые часы для 4.2 (возможно, график картинкой).');
+          showAlert('В последних постах канала не найдены текстовые часы для 4.2.');
         }
       } catch (e) {
         if (!silent) showAlert('Ошибка связи с парсером: ' + e.message);
@@ -344,6 +345,7 @@
       const slot = state.slots[0] || { start: '18:00', end: '22:00' };
       let msg = '';
       if (kind === 'planned_off') msg = `Плановое отключение через 15 мин (очередь 4.2, ${slot.start}–${slot.end})`;
+      else if (kind === 'planned_on') msg = `Плановое включение через 15 мин (очередь 4.2, до ${slot.end})`;
       else if (kind === 'actual_off') msg = 'Факт: пропал свет по внешней сети';
       else msg = 'Факт: свет появился по внешней сети';
       showAlert(msg);
@@ -356,24 +358,45 @@
       if (el) el.textContent = msg;
     }
 
+    function toMins(hhmm) {
+      const [h, m] = hhmm.split(':').map(Number);
+      return h * 60 + m;
+    }
+
     function checkPlannedAlerts() {
       const now = new Date();
       const curMins = now.getHours() * 60 + now.getMinutes();
       const todayKey = now.toISOString().slice(0, 10);
 
       state.slots.forEach(s => {
-        const [sh, sm] = s.start.split(':').map(Number);
-        const startMins = sh * 60 + sm;
-        const diff = startMins - curMins;
-        if (diff > 0 && diff <= 15) {
-          const notifKey = `${todayKey}_${s.start}_15m`;
-          if (!state.notifiedKeys.includes(notifKey)) {
-            state.notifiedKeys.push(notifKey);
+        const startMins = toMins(s.start);
+        const endMins = toMins(s.end);
+
+        const diffOff = startMins - curMins;
+        if (diffOff > 0 && diffOff <= 15) {
+          const offKey = `${todayKey}_${s.start}_off_15m`;
+          if (!state.notifiedKeys.includes(offKey)) {
+            state.notifiedKeys.push(offKey);
             saveState();
-            const msg = `Через ${diff} мин плановое отключение света (очередь 4.2, ${s.start}–${s.end})`;
+            const msg = `Через ${diffOff} мин плановое отключение (очередь 4.2, ${s.start}–${s.end})`;
             showAlert(msg);
             addLog(msg);
-            triggerBrowserNotification('Domarx · График 4.2', msg);
+            triggerBrowserNotification('Domarx · Плановое отключение', msg);
+          }
+        }
+
+        const diffOn = endMins - curMins;
+        if (diffOn >= 0 && diffOn <= 15) {
+          const onKey = `${todayKey}_${s.end}_on_15m`;
+          if (!state.notifiedKeys.includes(onKey)) {
+            state.notifiedKeys.push(onKey);
+            saveState();
+            const msg = diffOn === 0
+              ? `Плановое включение света по графику 4.2 (${s.end})`
+              : `Через ${diffOn} мин плановое включение света (очередь 4.2, в ${s.end})`;
+            showAlert(msg);
+            addLog(msg);
+            triggerBrowserNotification('Domarx · Плановое включение', msg);
           }
         }
       });
