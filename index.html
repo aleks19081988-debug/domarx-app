@@ -80,14 +80,12 @@
       width: 100%; background: var(--card-2); color: var(--text); border: 1px solid var(--border);
       border-radius: 10px; padding: 10px; font-size: 13px; margin-top: 6px;
     }
-    .log-item { padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
-    .log-item:last-child { border-bottom: none; }
     .muted { color: var(--muted); font-size: 13px; }
     .bottom-nav {
-      position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(3, 1fr);
+      position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(2, 1fr);
       background: rgba(147, 197, 253, 0.96); backdrop-filter: blur(10px); border-top: 1px solid var(--border); z-index: 30;
     }
-    .nav-btn { background: none; border: none; color: var(--muted); padding: 11px 6px; font-size: 12px; font-weight: 700; cursor: pointer; }
+    .nav-btn { background: none; border: none; color: var(--muted); padding: 12px 6px; font-size: 13px; font-weight: 700; cursor: pointer; }
     .nav-btn.active { color: var(--text); background: rgba(255, 255, 255, 0.45); }
   </style>
 </head>
@@ -155,32 +153,21 @@
       <div class="card-title">Активные интервалы очереди 4.2</div>
       <div id="scheduleEditorList" class="slot-list"></div>
     </div>
-  </section>
 
-  <section id="tab-log" class="container">
     <div class="card">
       <div class="card-title">Установка на Android (PWA)</div>
       <div class="muted" style="line-height: 1.5;">
-        1. Откройте <b>domarx-app.vercel.app</b> в <b>Google Chrome</b> на Android.<br/>
-        2. Нажмите меню <b>⋮</b> → <b>«Добавить на главный экран»</b> или <b>«Установить приложение»</b>.<br/>
-        3. Значок <b>DOMARX</b> появится на рабочем столе.
+        Откройте <b>domarx-app.vercel.app</b> в <b>Google Chrome</b> → меню <b>⋮</b> → <b>«Добавить на главный экран»</b>.
       </div>
       <div class="row" style="margin-top: 10px;">
         <button id="installBtn" class="btn" style="display:none;" onclick="installPWA()">Установить приложение</button>
-        <button class="btn secondary" onclick="clearLog()">Очистить журнал</button>
       </div>
-    </div>
-
-    <div class="card">
-      <div class="card-title">Журнал событий и уведомлений</div>
-      <div id="eventLog"></div>
     </div>
   </section>
 
   <nav class="bottom-nav">
     <button class="nav-btn active" data-tab="home" onclick="switchTab('home')">Главная</button>
     <button class="nav-btn" data-tab="schedule" onclick="switchTab('schedule')">График 4.2</button>
-    <button class="nav-btn" data-tab="log" onclick="switchTab('log')">Журнал</button>
   </nav>
 
   <script>
@@ -189,12 +176,11 @@
       { start: '18:00', end: '22:00' }
     ];
 
-    let state = JSON.parse(localStorage.getItem('domarx_state_v2') || 'null') || {
+    let state = JSON.parse(localStorage.getItem('domarx_state_v3') || 'null') || {
       gridOnline: true,
       slots: DEFAULT_SLOTS,
       rawLine: '',
       lastSync: '',
-      logs: [{ time: 'Сегодня', text: 'Приложение Domarx инициализировано для очереди 4.2' }],
       notifiedKeys: []
     };
 
@@ -215,17 +201,7 @@
       });
     }
 
-    function saveState() { localStorage.setItem('domarx_state_v2', JSON.stringify(state)); }
-
-    function addLog(text) {
-      const nowStr = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-      state.logs.unshift({ time: nowStr, text });
-      if (state.logs.length > 50) state.logs.pop();
-      saveState();
-      renderAll();
-    }
-
-    function clearLog() { state.logs = []; saveState(); renderAll(); }
+    function saveState() { localStorage.setItem('domarx_state_v3', JSON.stringify(state)); }
 
     function switchTab(tabName) {
       document.querySelectorAll('.container').forEach(el => el.classList.remove('active'));
@@ -248,8 +224,7 @@
           state.lastSync = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
           saveState();
           if (oldJson !== newJson) {
-            const msg = 'Обновлён график 4.2 из Svitlo_Kyiv_Region: ' + data.slots.map(s => `${s.start}–${s.end}`).join(', ');
-            addLog(msg);
+            const msg = 'Обновлён график 4.2: ' + data.slots.map(s => `${s.start}–${s.end}`).join(', ');
             showAlert(msg);
             triggerBrowserNotification('Domarx · Новый график 4.2', msg);
           } else if (!silent) {
@@ -268,12 +243,13 @@
 
     function toggleGridStatus() {
       state.gridOnline = !state.gridOnline;
+      saveState();
       const msg = state.gridOnline
         ? 'Факт: свет появился (питание от сети восстановлено)'
         : 'Факт: пропал свет (переход на резерв/батарею)';
-      addLog(msg);
       showAlert(msg);
       triggerBrowserNotification('Domarx · Статус света', msg);
+      renderAll();
     }
 
     function applyScheduleText() {
@@ -289,9 +265,9 @@
       }));
       state.rawLine = 'Введено вручную';
       saveState();
-      addLog('Обновлён график очереди 4.2 вручную (' + state.slots.length + ' интерв.)');
       showAlert('График очереди 4.2 сохранён');
       switchTab('home');
+      renderAll();
     }
 
     function requestNotifPermission() {
@@ -300,11 +276,9 @@
         return;
       }
       Notification.requestPermission().then(perm => {
-        const txt = perm === 'granted'
+        showAlert(perm === 'granted'
           ? 'Уведомления в браузере разрешены'
-          : 'Уведомления не разрешены — проверьте настройки сайта';
-        showAlert(txt);
-        addLog(txt);
+          : 'Уведомления не разрешены — проверьте настройки сайта');
       });
     }
 
@@ -322,7 +296,6 @@
       else if (kind === 'actual_off') msg = 'Факт: пропал свет по внешней сети';
       else msg = 'Факт: свет появился по внешней сети';
       showAlert(msg);
-      addLog('Тест: ' + msg);
       triggerBrowserNotification('Domarx', msg);
     }
 
@@ -353,7 +326,6 @@
             saveState();
             const msg = `Через ${diffOff} мин плановое отключение (очередь 4.2, ${s.start}–${s.end})`;
             showAlert(msg);
-            addLog(msg);
             triggerBrowserNotification('Domarx · Плановое отключение', msg);
           }
         }
@@ -368,7 +340,6 @@
               ? `Плановое включение света по графику 4.2 (${s.end})`
               : `Через ${diffOn} мин плановое включение света (очередь 4.2, в ${s.end})`;
             showAlert(msg);
-            addLog(msg);
             triggerBrowserNotification('Domarx · Плановое включение', msg);
           }
         }
@@ -408,11 +379,6 @@
 
       document.getElementById('scheduleList').innerHTML = listHtml;
       document.getElementById('scheduleEditorList').innerHTML = listHtml;
-
-      const logEl = document.getElementById('eventLog');
-      logEl.innerHTML = state.logs.length
-        ? state.logs.map(l => `<div class="log-item"><span class="muted">[${l.time}]</span> ${l.text}</div>`).join('')
-        : '<div class="muted">Журнал пуст</div>';
     }
 
     if ('serviceWorker' in navigator) {
