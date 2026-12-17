@@ -76,11 +76,6 @@
     .badge { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 6px; background: rgba(251, 191, 36, 0.28); color: var(--text); }
     .badge.ok { background: var(--ok-bg); color: var(--ok); }
     .badge.off { background: var(--err-bg); color: var(--err); }
-    .temp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-    @media (max-width: 520px) { .temp-grid { grid-template-columns: 1fr; } }
-    .temp-box { background: var(--card-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
-    .temp-zone { font-size: 12px; color: var(--muted); }
-    .temp-val { font-size: 22px; font-weight: 800; margin-top: 4px; color: var(--sky); }
     textarea {
       width: 100%; background: var(--card-2); color: var(--text); border: 1px solid var(--border);
       border-radius: 10px; padding: 10px; font-size: 13px; margin-top: 6px;
@@ -143,27 +138,6 @@
         <button class="btn secondary" onclick="requestNotifPermission()">Уведомления</button>
       </div>
     </div>
-
-    <div class="card">
-      <div class="card-title">
-        <span>Температура: комнаты и улица</span>
-        <span class="muted">Базовые показания</span>
-      </div>
-      <div class="temp-grid">
-        <div class="temp-box">
-          <div class="temp-zone">Гостиная</div>
-          <div class="temp-val" id="tLiving">21.5 °C</div>
-        </div>
-        <div class="temp-box">
-          <div class="temp-zone">Спальня</div>
-          <div class="temp-val" id="tBed">20.2 °C</div>
-        </div>
-        <div class="temp-box">
-          <div class="temp-zone">На улице</div>
-          <div class="temp-val" id="tOut">-1.0 °C</div>
-        </div>
-      </div>
-    </div>
   </section>
 
   <section id="tab-schedule" class="container">
@@ -220,7 +194,6 @@
       slots: DEFAULT_SLOTS,
       rawLine: '',
       lastSync: '',
-      temps: { living: 21.5, bed: 20.2, out: -1.0 },
       logs: [{ time: 'Сегодня', text: 'Приложение Domarx инициализировано для очереди 4.2' }],
       notifiedKeys: []
     };
@@ -435,10 +408,6 @@
 
       document.getElementById('scheduleList').innerHTML = listHtml;
       document.getElementById('scheduleEditorList').innerHTML = listHtml;
-
-      document.getElementById('tLiving').textContent = state.temps.living.toFixed(1) + ' °C';
-      document.getElementById('tBed').textContent = state.temps.bed.toFixed(1) + ' °C';
-      document.getElementById('tOut').textContent = state.temps.out.toFixed(1) + ' °C';
 
       const logEl = document.getElementById('eventLog');
       logEl.innerHTML = state.logs.length
