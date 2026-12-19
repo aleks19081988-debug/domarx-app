@@ -83,7 +83,7 @@ export default async function handler(req, res) {
     const genPower = num(latestData?.genPower, latestData?.generatorPower);
     const gridVoltage = num(latestData?.gridVoltage);
     const statusStr = String(latestData?.connectionStatus || station?.connectionStatus || '').toUpperCase();
-    const gridOnline = statusStr === 'NORMAL' || gridVoltage > 100 || Math.abs(gridPower) > 15;
+    const gridOnline = gridVoltage > 100 || Math.abs(gridPower) > 15;
 
     return res.status(200).json({
       configured: true,
