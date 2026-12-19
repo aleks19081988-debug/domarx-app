@@ -1,3 +1,5 @@
+import crypto from 'crypto';
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Cache-Control', 'no-store');
@@ -11,41 +13,54 @@ export default async function handler(req, res) {
     DEYE_DEVICE_SN
   } = process.env;
 
-  if (!DEYE_APP_ID || !DEYE_APP_SECRET || !DEYE_DEVICE_SN) {
+  if (!DEYE_APP_ID || !DEYE_APP_SECRET || !DEYE_DEVICE_SN || !DEYE_EMAIL || !DEYE_PASSWORD) {
     return res.status(200).json({
       configured: false,
-      message: 'Не заданы переменные DEYE_APP_ID, DEYE_APP_SECRET или DEYE_DEVICE_SN в Vercel'
+      message: 'Проверьте DEYE_APP_ID, DEYE_APP_SECRET, DEYE_EMAIL, DEYE_PASSWORD и DEYE_DEVICE_SN в Vercel'
     });
   }
 
-  try {
-    const tokenRes = await fetch(`${DEYE_API_BASE}/v1.0/account/token?appId=${encodeURIComponent(DEYE_APP_ID)}`, {
+  const base = DEYE_API_BASE.replace(/\/+$/, '');
+  const sha256Pass = crypto.createHash('sha256').update(String(DEYE_PASSWORD).trim()).digest('hex');
+
+  async function requestToken(passwordValue) {
+    const url = `${base}/v1.0/account/token?appId=${encodeURIComponent(String(DEYE_APP_ID).trim())}`;
+    const r = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        appSecret: DEYE_APP_SECRET,
-        email: DEYE_EMAIL,
-        password: DEYE_PASSWORD
+        appSecret: String(DEYE_APP_SECRET).trim(),
+        email: String(DEYE_EMAIL).trim(),
+        password: passwordValue
       })
     });
-    const tokenData = await tokenRes.json();
-    const accessToken = tokenData?.accessToken || tokenData?.data?.accessToken;
+    return r.json();
+  }
+
+  try {
+    let tokenData = await requestToken(sha256Pass);
+    let accessToken = tokenData?.accessToken || tokenData?.data?.accessToken;
+
+    if (!accessToken) {
+      tokenData = await requestToken(String(DEYE_PASSWORD).trim());
+      accessToken = tokenData?.accessToken || tokenData?.data?.accessToken;
+    }
 
     if (!accessToken) {
       return res.status(502).json({
         configured: true,
-        error: 'Не удалось получить токен Deye Cloud',
-        details: tokenData?.msg || null
+        error: `Не удалось получить токен Deye Cloud: ${tokenData?.msg || tokenData?.message || 'проверьте логин/пароль/ключи'}`,
+        details: tokenData
       });
     }
 
-    const devRes = await fetch(`${DEYE_API_BASE}/v1.0/device/latest`, {
+    const devRes = await fetch(`${base}/v1.0/device/latest`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${accessToken}`
       },
-      body: JSON.stringify({ deviceSnList: [DEYE_DEVICE_SN] })
+      body: JSON.stringify({ deviceSnList: [String(DEYE_DEVICE_SN).trim()] })
     });
     const devData = await devRes.json();
     const device = devData?.deviceDataList?.[0] || devData?.data?.[0] || {};
