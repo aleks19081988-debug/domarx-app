@@ -41,10 +41,7 @@ export default async function handler(req, res) {
     let tokenData = await requestToken(sha256Pass);
     let accessToken = tokenData?.accessToken || tokenData?.data?.accessToken;
 
-    if (!accessToken) {
-      tokenData = await requestToken(String(DEYE_PASSWORD).trim());
-      accessToken = tokenData?.accessToken || tokenData?.data?.accessToken;
-    }
+    // Отключён второй запрос с открытым паролем, чтобы не ловить блокировку 10 минут
 
     if (!accessToken) {
       return res.status(502).json({
