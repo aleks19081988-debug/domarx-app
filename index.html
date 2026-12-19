@@ -95,7 +95,7 @@
       <img src="icon.svg" alt="Domarx" />
       <div>
         <div class="brand-title">DOMARX</div>
-        <div class="brand-sub">Очередь 4.2 · Умный дом</div>
+        <div class="brand-sub">Очередь 4.2 · Deye 10 кВт</div>
       </div>
     </div>
     <span id="clockPill" class="pill">--:--</span>
@@ -110,17 +110,17 @@
       <div class="status-banner">
         <div>
           <div id="gridMainText" class="status-main">Питание от городской сети</div>
-          <div id="gridSubText" class="status-note">Инвертор / батарея в резерве · Очередь 4.2</div>
+          <div id="gridSubText" class="status-note">Deye 10 кВт · Очередь 4.2</div>
         </div>
-        <button class="btn secondary" onclick="toggleGridStatus()">Переключить факт</button>
+        <button class="btn secondary" onclick="syncDeyeStatus(false)">Опросить Deye</button>
       </div>
       <div class="row">
+        <button class="btn secondary" onclick="toggleGridStatus()">Ручной переключатель</button>
         <button class="btn warn" onclick="sendTestAlert('planned_off')">Тест: за 15 мин откл.</button>
         <button class="btn warn" onclick="sendTestAlert('planned_on')">Тест: скоро вкл.</button>
-        <button class="btn secondary" onclick="sendTestAlert('actual_off')">Факт: нет света</button>
-        <button class="btn secondary" onclick="sendTestAlert('actual_on')">Факт: есть свет</button>
+        <button class="btn secondary" onclick="requestNotifPermission()">Уведомления</button>
       </div>
-      <div id="alertBanner" class="muted" style="margin-top: 10px;">Оповещения готовы: за 15 мин до отключения и включения по графику 4.2.</div>
+      <div id="alertBanner" class="muted" style="margin-top: 10px;">Оповещения готовы. Нажмите «Уведомления» для разрешения пушей в браузере.</div>
     </div>
 
     <div class="card">
@@ -133,7 +133,6 @@
       <div class="row" style="margin-top: 12px;">
         <button id="syncBtn" class="btn" onclick="syncScheduleFromTelegram()">Обновить из Telegram</button>
         <button class="btn secondary" onclick="switchTab('schedule')">Ввести вручную</button>
-        <button class="btn secondary" onclick="requestNotifPermission()">Уведомления</button>
       </div>
     </div>
   </section>
@@ -176,8 +175,10 @@
       { start: '18:00', end: '22:00' }
     ];
 
-    let state = JSON.parse(localStorage.getItem('domarx_state_v3') || 'null') || {
+    let state = JSON.parse(localStorage.getItem('domarx_state_v4') || 'null') || {
       gridOnline: true,
+      deyeSoc: null,
+      deyeLastCheck: '',
       slots: DEFAULT_SLOTS,
       rawLine: '',
       lastSync: '',
@@ -201,13 +202,46 @@
       });
     }
 
-    function saveState() { localStorage.setItem('domarx_state_v3', JSON.stringify(state)); }
+    function saveState() { localStorage.setItem('domarx_state_v4', JSON.stringify(state)); }
 
     function switchTab(tabName) {
       document.querySelectorAll('.container').forEach(el => el.classList.remove('active'));
       document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
       document.getElementById('tab-' + tabName).classList.add('active');
       document.querySelector(`.nav-btn[data-tab="${tabName}"]`).classList.add('active');
+    }
+
+    async function syncDeyeStatus(silent = true) {
+      try {
+        const res = await fetch('/api/deye-status');
+        const data = await res.json();
+        if (!data.configured) {
+          if (!silent) showAlert('Deye Cloud ещё не настроен в переменных окружения Vercel');
+          return;
+        }
+        if (data.error) {
+          if (!silent) showAlert(data.error);
+          return;
+        }
+        const prevOnline = state.gridOnline;
+        state.gridOnline = Boolean(data.gridOnline);
+        state.deyeSoc = data.soc ?? null;
+        state.deyeLastCheck = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+        saveState();
+
+        if (prevOnline !== state.gridOnline) {
+          const msg = state.gridOnline
+            ? 'Deye 10 кВт: появилась внешняя сеть, питание восстановлено'
+            : 'Deye 10 кВт: пропала внешняя сеть, работа от резерва';
+          showAlert(msg);
+          triggerBrowserNotification('Domarx · Deye 10 кВт', msg);
+        } else if (!silent) {
+          showAlert(`Deye проверен (${state.deyeLastCheck}) · Сеть: ${state.gridOnline ? 'есть' : 'нет'}`);
+        }
+        renderAll();
+      } catch (e) {
+        if (!silent) showAlert('Ошибка опроса Deye: ' + e.message);
+      }
     }
 
     async function syncScheduleFromTelegram(silent = false) {
@@ -293,8 +327,6 @@
       let msg = '';
       if (kind === 'planned_off') msg = `Плановое отключение через 15 мин (очередь 4.2, ${slot.start}–${slot.end})`;
       else if (kind === 'planned_on') msg = `Плановое включение через 15 мин (очередь 4.2, до ${slot.end})`;
-      else if (kind === 'actual_off') msg = 'Факт: пропал свет по внешней сети';
-      else msg = 'Факт: свет появился по внешней сети';
       showAlert(msg);
       triggerBrowserNotification('Domarx', msg);
     }
@@ -354,17 +386,19 @@
       const badge = document.getElementById('gridBadge');
       const mainText = document.getElementById('gridMainText');
       const subText = document.getElementById('gridSubText');
+      const socPart = state.deyeSoc !== null && state.deyeSoc !== undefined ? ` · АКБ ${state.deyeSoc}%` : '';
+      const checkPart = state.deyeLastCheck ? ` · Deye ${state.deyeLastCheck}` : '';
 
       if (state.gridOnline) {
         badge.textContent = 'СЕТЬ ЕСТЬ';
         badge.className = 'badge ok';
         mainText.textContent = 'Питание от городской сети';
-        subText.textContent = 'Резерв готов · Очередь 4.2';
+        subText.textContent = `Deye 10 кВт · Очередь 4.2${socPart}${checkPart}`;
       } else {
         badge.textContent = 'СВЕТА НЕТ';
         badge.className = 'badge off';
         mainText.textContent = 'Питание от резерва / батареи';
-        subText.textContent = 'Внешняя сеть отсутствует · Очередь 4.2';
+        subText.textContent = `Внешняя сеть отсутствует · Очередь 4.2${socPart}${checkPart}`;
       }
 
       document.getElementById('syncStatusLabel').textContent =
@@ -387,9 +421,11 @@
 
     renderAll();
     syncScheduleFromTelegram(true);
+    syncDeyeStatus(true);
     checkPlannedAlerts();
     setInterval(() => { renderAll(); checkPlannedAlerts(); }, 30000);
     setInterval(() => { syncScheduleFromTelegram(true); }, 300000);
+    setInterval(() => { syncDeyeStatus(true); }, 60000);
   </script>
 </body>
 </html>
