@@ -24,20 +24,15 @@
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
-      margin: 0;
-      min-height: 100vh;
+      margin: 0; min-height: 100vh;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-      background: var(--bg-grad);
-      color: var(--text);
-      padding-bottom: 84px;
+      background: var(--bg-grad); color: var(--text); padding-bottom: 84px;
     }
     .topbar {
       position: sticky; top: 0; z-index: 20;
       display: flex; align-items: center; justify-content: space-between;
-      padding: 12px 16px;
-      background: rgba(147, 197, 253, 0.92);
-      backdrop-filter: blur(10px);
-      border-bottom: 1px solid var(--border);
+      padding: 12px 16px; background: rgba(147, 197, 253, 0.92);
+      backdrop-filter: blur(10px); border-bottom: 1px solid var(--border);
     }
     .brand { display: flex; align-items: center; gap: 10px; }
     .brand img { width: 38px; height: 38px; border-radius: 10px; border: 1.5px solid var(--text); }
@@ -76,6 +71,11 @@
     .badge { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 6px; background: rgba(251, 191, 36, 0.28); color: var(--text); }
     .badge.ok { background: var(--ok-bg); color: var(--ok); }
     .badge.off { background: var(--err-bg); color: var(--err); }
+    .flow-wrap { width: 100%; background: var(--card-2); border: 1px solid var(--border); border-radius: 14px; padding: 8px; }
+    .flow-svg { width: 100%; height: auto; display: block; }
+    .flow-line { stroke: #94a3b8; stroke-width: 2.5; fill: none; stroke-linecap: round; }
+    .flow-line.active { stroke: #2563eb; stroke-dasharray: 6 6; animation: dash 1.2s linear infinite; }
+    @keyframes dash { to { stroke-dashoffset: -12; } }
     textarea {
       width: 100%; background: var(--card-2); color: var(--text); border: 1px solid var(--border);
       border-radius: 10px; padding: 10px; font-size: 13px; margin-top: 6px;
@@ -125,6 +125,60 @@
 
     <div class="card">
       <div class="card-title">
+        <span>Поток энергии</span>
+        <span class="muted" id="flowTimeLabel">Ожидание Deye</span>
+      </div>
+      <div class="flow-wrap">
+        <svg class="flow-svg" viewBox="0 0 360 270">
+          <!-- Линии -->
+          <path id="linePv" class="flow-line" d="M 88 46 H 150 V 104 H 158" />
+          <path id="lineGrid" class="flow-line" d="M 272 46 H 210 V 104 H 202" />
+          <path id="lineGen" class="flow-line" d="M 88 128 H 154" />
+          <path id="lineBat" class="flow-line" d="M 154 146 H 124 V 206 H 88" />
+          <path id="lineUps" class="flow-line" d="M 180 156 V 196" />
+          <path id="lineLoad" class="flow-line" d="M 206 146 H 236 V 206 H 272" />
+
+          <!-- PV -->
+          <rect x="16" y="18" width="72" height="56" rx="12" fill="#f8fbff" stroke="#cbd5e1" stroke-width="1.5"/>
+          <text x="52" y="39" text-anchor="middle" font-size="11" fill="#475569">Генерация</text>
+          <text id="valPv" x="52" y="59" text-anchor="middle" font-size="13" font-weight="700" fill="#172536">0 W</text>
+
+          <!-- Grid -->
+          <rect x="272" y="18" width="72" height="56" rx="12" fill="#f8fbff" stroke="#cbd5e1" stroke-width="1.5"/>
+          <text x="308" y="39" text-anchor="middle" font-size="11" fill="#475569">Сеть</text>
+          <text id="valGrid" x="308" y="59" text-anchor="middle" font-size="13" font-weight="700" fill="#172536">0 W</text>
+
+          <!-- Gen -->
+          <rect x="16" y="100" width="72" height="56" rx="12" fill="#f8fbff" stroke="#cbd5e1" stroke-width="1.5"/>
+          <text x="52" y="121" text-anchor="middle" font-size="11" fill="#475569">Генератор</text>
+          <text id="valGen" x="52" y="141" text-anchor="middle" font-size="13" font-weight="700" fill="#172536">0 W</text>
+
+          <!-- Inverter -->
+          <rect x="152" y="100" width="56" height="56" rx="12" fill="#e0f2fe" stroke="#1d4ed8" stroke-width="2.5"/>
+          <rect x="168" y="114" width="24" height="28" rx="3" fill="#f8fbff" stroke="#172536" stroke-width="2"/>
+          <circle cx="180" cy="126" r="4" fill="#1d4ed8"/>
+
+          <!-- Battery -->
+          <rect x="16" y="192" width="72" height="62" rx="12" fill="#f8fbff" stroke="#cbd5e1" stroke-width="1.5"/>
+          <text id="valSoc" x="52" y="211" text-anchor="middle" font-size="12" font-weight="800" fill="#1d4ed8">--%</text>
+          <text id="valBat" x="52" y="230" text-anchor="middle" font-size="12" font-weight="700" fill="#172536">0 W</text>
+          <text x="52" y="246" text-anchor="middle" font-size="10" fill="#475569">Батарея</text>
+
+          <!-- UPS -->
+          <rect x="144" y="196" width="72" height="58" rx="12" fill="#f8fbff" stroke="#cbd5e1" stroke-width="1.5"/>
+          <text x="180" y="216" text-anchor="middle" font-size="11" fill="#475569">UPS-Load</text>
+          <text id="valUps" x="180" y="238" text-anchor="middle" font-size="13" font-weight="700" fill="#172536">0 W</text>
+
+          <!-- Home Load -->
+          <rect x="272" y="192" width="72" height="62" rx="12" fill="#f8fbff" stroke="#cbd5e1" stroke-width="1.5"/>
+          <text x="308" y="214" text-anchor="middle" font-size="11" fill="#475569">Нагрузка</text>
+          <text id="valLoad" x="308" y="236" text-anchor="middle" font-size="13" font-weight="700" fill="#172536">0 W</text>
+        </svg>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
         <span>График отключений (очередь 4.2)</span>
         <span class="muted" id="syncStatusLabel">Svitlo_Kyiv_Region</span>
       </div>
@@ -170,14 +224,11 @@
   </nav>
 
   <script>
-    const DEFAULT_SLOTS = [
-      { start: '08:00', end: '12:00' },
-      { start: '18:00', end: '22:00' }
-    ];
+    const DEFAULT_SLOTS = [{ start: '08:00', end: '12:00' }, { start: '18:00', end: '22:00' }];
 
-    let state = JSON.parse(localStorage.getItem('domarx_state_v4') || 'null') || {
+    let state = JSON.parse(localStorage.getItem('domarx_state_v5') || 'null') || {
       gridOnline: true,
-      deyeSoc: null,
+      deye: { soc: null, gridPower: 0, pvPower: 0, genPower: 0, batPower: 0, upsPower: 0, loadPower: 0 },
       deyeLastCheck: '',
       slots: DEFAULT_SLOTS,
       rawLine: '',
@@ -202,7 +253,7 @@
       });
     }
 
-    function saveState() { localStorage.setItem('domarx_state_v4', JSON.stringify(state)); }
+    function saveState() { localStorage.setItem('domarx_state_v5', JSON.stringify(state)); }
 
     function switchTab(tabName) {
       document.querySelectorAll('.container').forEach(el => el.classList.remove('active'));
@@ -225,7 +276,15 @@
         }
         const prevOnline = state.gridOnline;
         state.gridOnline = Boolean(data.gridOnline);
-        state.deyeSoc = data.soc ?? null;
+        state.deye = {
+          soc: data.soc ?? null,
+          gridPower: Number(data.gridPower || 0),
+          pvPower: Number(data.pvPower || 0),
+          genPower: Number(data.genPower || 0),
+          batPower: Number(data.batPower || 0),
+          upsPower: Number(data.upsPower || 0),
+          loadPower: Number(data.loadPower || 0)
+        };
         state.deyeLastCheck = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
         saveState();
 
@@ -278,9 +337,7 @@
     function toggleGridStatus() {
       state.gridOnline = !state.gridOnline;
       saveState();
-      const msg = state.gridOnline
-        ? 'Факт: свет появился (питание от сети восстановлено)'
-        : 'Факт: пропал свет (переход на резерв/батарею)';
+      const msg = state.gridOnline ? 'Факт: свет появился' : 'Факт: пропал свет';
       showAlert(msg);
       triggerBrowserNotification('Domarx · Статус света', msg);
       renderAll();
@@ -305,14 +362,9 @@
     }
 
     function requestNotifPermission() {
-      if (!('Notification' in window)) {
-        showAlert('Браузер не поддерживает системные уведомления');
-        return;
-      }
+      if (!('Notification' in window)) return;
       Notification.requestPermission().then(perm => {
-        showAlert(perm === 'granted'
-          ? 'Уведомления в браузере разрешены'
-          : 'Уведомления не разрешены — проверьте настройки сайта');
+        showAlert(perm === 'granted' ? 'Уведомления в браузере разрешены' : 'Уведомления не разрешены');
       });
     }
 
@@ -324,9 +376,9 @@
 
     function sendTestAlert(kind) {
       const slot = state.slots[0] || { start: '18:00', end: '22:00' };
-      let msg = '';
-      if (kind === 'planned_off') msg = `Плановое отключение через 15 мин (очередь 4.2, ${slot.start}–${slot.end})`;
-      else if (kind === 'planned_on') msg = `Плановое включение через 15 мин (очередь 4.2, до ${slot.end})`;
+      const msg = kind === 'planned_off'
+        ? `Плановое отключение через 15 мин (очередь 4.2, ${slot.start}–${slot.end})`
+        : `Плановое включение через 15 мин (очередь 4.2, до ${slot.end})`;
       showAlert(msg);
       triggerBrowserNotification('Domarx', msg);
     }
@@ -336,46 +388,38 @@
       if (el) el.textContent = msg;
     }
 
-    function toMins(hhmm) {
-      const [h, m] = hhmm.split(':').map(Number);
-      return h * 60 + m;
-    }
+    function toMins(hhmm) { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; }
 
     function checkPlannedAlerts() {
       const now = new Date();
       const curMins = now.getHours() * 60 + now.getMinutes();
       const todayKey = now.toISOString().slice(0, 10);
-
       state.slots.forEach(s => {
-        const startMins = toMins(s.start);
-        const endMins = toMins(s.end);
-
-        const diffOff = startMins - curMins;
+        const diffOff = toMins(s.start) - curMins;
         if (diffOff > 0 && diffOff <= 15) {
-          const offKey = `${todayKey}_${s.start}_off_15m`;
-          if (!state.notifiedKeys.includes(offKey)) {
-            state.notifiedKeys.push(offKey);
-            saveState();
-            const msg = `Через ${diffOff} мин плановое отключение (очередь 4.2, ${s.start}–${s.end})`;
-            showAlert(msg);
-            triggerBrowserNotification('Domarx · Плановое отключение', msg);
+          const key = `${todayKey}_${s.start}_off_15m`;
+          if (!state.notifiedKeys.includes(key)) {
+            state.notifiedKeys.push(key); saveState();
+            const msg = `Через ${diffOff} мин плановое отключение (4.2, ${s.start}–${s.end})`;
+            showAlert(msg); triggerBrowserNotification('Domarx · Плановое отключение', msg);
           }
         }
-
-        const diffOn = endMins - curMins;
+        const diffOn = toMins(s.end) - curMins;
         if (diffOn >= 0 && diffOn <= 15) {
-          const onKey = `${todayKey}_${s.end}_on_15m`;
-          if (!state.notifiedKeys.includes(onKey)) {
-            state.notifiedKeys.push(onKey);
-            saveState();
-            const msg = diffOn === 0
-              ? `Плановое включение света по графику 4.2 (${s.end})`
-              : `Через ${diffOn} мин плановое включение света (очередь 4.2, в ${s.end})`;
-            showAlert(msg);
-            triggerBrowserNotification('Domarx · Плановое включение', msg);
+          const key = `${todayKey}_${s.end}_on_15m`;
+          if (!state.notifiedKeys.includes(key)) {
+            state.notifiedKeys.push(key); saveState();
+            const msg = diffOn === 0 ? `Плановое включение (4.2, ${s.end})` : `Через ${diffOn} мин включение (4.2, ${s.end})`;
+            showAlert(msg); triggerBrowserNotification('Domarx · Плановое включение', msg);
           }
         }
       });
+    }
+
+    function fmtW(v) { return `${Math.round(Number(v || 0))} W`; }
+    function setActive(id, active) {
+      const el = document.getElementById(id);
+      if (el) el.classList.toggle('active', Boolean(active));
     }
 
     function renderAll() {
@@ -383,27 +427,41 @@
       document.getElementById('clockPill').textContent =
         now.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
 
+      const d = state.deye || {};
       const badge = document.getElementById('gridBadge');
       const mainText = document.getElementById('gridMainText');
       const subText = document.getElementById('gridSubText');
-      const socPart = state.deyeSoc !== null && state.deyeSoc !== undefined ? ` · АКБ ${state.deyeSoc}%` : '';
+      const socPart = d.soc !== null && d.soc !== undefined ? ` · АКБ ${d.soc}%` : '';
       const checkPart = state.deyeLastCheck ? ` · Deye ${state.deyeLastCheck}` : '';
 
       if (state.gridOnline) {
-        badge.textContent = 'СЕТЬ ЕСТЬ';
-        badge.className = 'badge ok';
+        badge.textContent = 'СЕТЬ ЕСТЬ'; badge.className = 'badge ok';
         mainText.textContent = 'Питание от городской сети';
         subText.textContent = `Deye 10 кВт · Очередь 4.2${socPart}${checkPart}`;
       } else {
-        badge.textContent = 'СВЕТА НЕТ';
-        badge.className = 'badge off';
+        badge.textContent = 'СВЕТА НЕТ'; badge.className = 'badge off';
         mainText.textContent = 'Питание от резерва / батареи';
         subText.textContent = `Внешняя сеть отсутствует · Очередь 4.2${socPart}${checkPart}`;
       }
 
+      document.getElementById('flowTimeLabel').textContent = state.deyeLastCheck ? `Обновл.: ${state.deyeLastCheck}` : 'Ожидание Deye';
+      document.getElementById('valPv').textContent = fmtW(d.pvPower);
+      document.getElementById('valGrid').textContent = fmtW(d.gridPower);
+      document.getElementById('valGen').textContent = fmtW(d.genPower);
+      document.getElementById('valSoc').textContent = d.soc !== null && d.soc !== undefined ? `${d.soc}%` : '--%';
+      document.getElementById('valBat').textContent = fmtW(d.batPower);
+      document.getElementById('valUps').textContent = fmtW(d.upsPower);
+      document.getElementById('valLoad').textContent = fmtW(d.loadPower);
+
+      setActive('linePv', Math.abs(d.pvPower || 0) > 10);
+      setActive('lineGrid', Math.abs(d.gridPower || 0) > 10);
+      setActive('lineGen', Math.abs(d.genPower || 0) > 10);
+      setActive('lineBat', Math.abs(d.batPower || 0) > 10);
+      setActive('lineUps', Math.abs(d.upsPower || 0) > 10);
+      setActive('lineLoad', Math.abs(d.loadPower || 0) > 10);
+
       document.getElementById('syncStatusLabel').textContent =
         state.lastSync ? `Синхр.: ${state.lastSync}` : 'Svitlo_Kyiv_Region';
-
       document.getElementById('rawSourceLine').textContent =
         state.rawLine ? `Источник: ${state.rawLine}` : '';
 

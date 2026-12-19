@@ -11,7 +11,6 @@ export default async function handler(req, res) {
     DEYE_DEVICE_SN
   } = process.env;
 
-  // Если ключи облака ещё не заданы — отдаём безопасный ответ без падения фронта
   if (!DEYE_APP_ID || !DEYE_APP_SECRET || !DEYE_DEVICE_SN) {
     return res.status(200).json({
       configured: false,
@@ -20,7 +19,6 @@ export default async function handler(req, res) {
   }
 
   try {
-    // 1. Получаем токен доступа к Deye Cloud API
     const tokenRes = await fetch(`${DEYE_API_BASE}/v1.0/account/token?appId=${encodeURIComponent(DEYE_APP_ID)}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -41,36 +39,51 @@ export default async function handler(req, res) {
       });
     }
 
-    // 2. Запрашиваем актуальные данные устройства по серийному номеру
     const devRes = await fetch(`${DEYE_API_BASE}/v1.0/device/latest`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${accessToken}`
       },
-      body: JSON.stringify({
-        deviceSnList: [DEYE_DEVICE_SN]
-      })
+      body: JSON.stringify({ deviceSnList: [DEYE_DEVICE_SN] })
     });
     const devData = await devRes.json();
     const device = devData?.deviceDataList?.[0] || devData?.data?.[0] || {};
-
-    // Пытаемся определить наличие внешней сети по типовым полям телеметрии Deye
     const rawMap = Object.fromEntries(
       (Array.isArray(device.dataList) ? device.dataList : []).map(item => [item.key, item.value])
     );
 
-    const gridPower = Number(rawMap.GridPower ?? rawMap.gridPower ?? device.gridPower ?? 0);
-    const gridVoltage = Number(rawMap.GridVoltage ?? rawMap.gridVoltage ?? rawMap.UAC ?? 0);
-    const soc = rawMap.SOC ?? rawMap.soc ?? null;
+    const num = (...keys) => {
+      for (const k of keys) {
+        if (rawMap[k] !== undefined && rawMap[k] !== null && rawMap[k] !== '') {
+          const v = Number(rawMap[k]);
+          if (!Number.isNaN(v)) return v;
+        }
+      }
+      return 0;
+    };
+
+    const gridPower = num('GridPower', 'gridPower', 'TotalGridPower');
+    const gridVoltage = num('GridVoltage', 'gridVoltage', 'UAC', 'GridVoltageL1');
+    const pvPower = num('PVPower', 'pvPower', 'TotalPVPower', 'DCPower');
+    const genPower = num('GenPower', 'genPower', 'GeneratorPower');
+    const batPower = num('BatteryPower', 'batteryPower', 'BatPower');
+    const upsPower = num('UPSPower', 'upsPower', 'BackupPower', 'LoadPower');
+    const loadPower = num('HomeLoadPower', 'homeLoadPower', 'TotalLoadPower');
+    const soc = num('SOC', 'soc', 'BatterySOC');
     const gridOnline = gridVoltage > 100 || Math.abs(gridPower) > 15;
 
     return res.status(200).json({
       configured: true,
       gridOnline,
+      soc,
       gridPower,
       gridVoltage,
-      soc,
+      pvPower,
+      genPower,
+      batPower,
+      upsPower,
+      loadPower,
       updatedAt: new Date().toISOString()
     });
   } catch (err) {
