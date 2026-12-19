@@ -17,7 +17,7 @@ export default async function handler(req, res) {
     return res.status(200).json({ configured: false, error: 'Не заданы переменные DEYE_*' });
   }
 
-  const base = DEYE_API_BASE.replace(/\/+$/, '');
+  const base = String(DEYE_API_BASE).trim().replace(/\/+$/, '');
   const sha256Pass = crypto.createHash('sha256').update(String(DEYE_PASSWORD).trim()).digest('hex');
 
   try {
@@ -37,7 +37,7 @@ export default async function handler(req, res) {
       return res.status(502).json({ configured: true, error: 'Нет токена', tokData });
     }
 
-    const sn = String(DEYE_DEVICE_SN).trim();
+    const sn = String(DEYE_DEVICE_SN).replace(/[^A-Za-z0-9_-]/g, '');
     const devRes = await fetch(`${base}/v1.0/device/latest`, {
       method: 'POST',
       headers: {
@@ -85,7 +85,7 @@ export default async function handler(req, res) {
       updatedAt: new Date().toISOString(),
       debugCount: list.length,
       debugMsg: devData?.msg || devData?.message || null,
-      debugKeys: list.slice(0, 15).map(i => `${i.key}=${i.value}`)
+      debugRaw: list.length === 0 ? devData : undefined
     });
   } catch (err) {
     return res.status(500).json({ configured: true, error: err.message });
