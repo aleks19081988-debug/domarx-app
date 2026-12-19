@@ -37,20 +37,42 @@ export default async function handler(req, res) {
       return res.status(502).json({ configured: true, error: 'Нет токена', tokData });
     }
 
+    const headers = {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${accessToken}`
+    };
+
     const sn = String(DEYE_DEVICE_SN).replace(/[^A-Za-z0-9_-]/g, '');
     const devRes = await fetch(`${base}/v1.0/device/latest`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${accessToken}`
-      },
+      headers,
       body: JSON.stringify({ deviceSnList: [sn] })
     });
     const devData = await devRes.json();
     const device = devData?.deviceDataList?.[0] || devData?.data?.[0] || {};
     const list = Array.isArray(device.dataList) ? device.dataList : [];
-    const rawMap = Object.fromEntries(list.map(i => [i.key, i.value]));
 
+    let devicesList = null;
+    let stationsList = null;
+
+    if (list.length === 0) {
+      const [listRes, stRes] = await Promise.all([
+        fetch(`${base}/v1.0/device/list`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ page: 1, size: 20 })
+        }),
+        fetch(`${base}/v1.0/station/list`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ page: 1, size: 20 })
+        })
+      ]);
+      devicesList = await listRes.json();
+      stationsList = await stRes.json();
+    }
+
+    const rawMap = Object.fromEntries(list.map(i => [i.key, i.value]));
     const num = (...keys) => {
       for (const k of keys) {
         if (rawMap[k] !== undefined && rawMap[k] !== null && rawMap[k] !== '') {
@@ -85,7 +107,9 @@ export default async function handler(req, res) {
       updatedAt: new Date().toISOString(),
       debugCount: list.length,
       debugMsg: devData?.msg || devData?.message || null,
-      debugRaw: list.length === 0 ? devData : undefined
+      debugLatest: list.length === 0 ? devData : undefined,
+      debugDevices: list.length === 0 ? devicesList : undefined,
+      debugStations: list.length === 0 ? stationsList : undefined
     });
   } catch (err) {
     return res.status(500).json({ configured: true, error: err.message });
