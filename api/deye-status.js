@@ -14,56 +14,42 @@ export default async function handler(req, res) {
   } = process.env;
 
   if (!DEYE_APP_ID || !DEYE_APP_SECRET || !DEYE_DEVICE_SN || !DEYE_EMAIL || !DEYE_PASSWORD) {
-    return res.status(200).json({
-      configured: false,
-      message: 'Проверьте DEYE_APP_ID, DEYE_APP_SECRET, DEYE_EMAIL, DEYE_PASSWORD и DEYE_DEVICE_SN в Vercel'
-    });
+    return res.status(200).json({ configured: false, error: 'Не заданы переменные DEYE_*' });
   }
 
   const base = DEYE_API_BASE.replace(/\/+$/, '');
   const sha256Pass = crypto.createHash('sha256').update(String(DEYE_PASSWORD).trim()).digest('hex');
 
-  async function requestToken(passwordValue) {
-    const url = `${base}/v1.0/account/token?appId=${encodeURIComponent(String(DEYE_APP_ID).trim())}`;
-    const r = await fetch(url, {
+  try {
+    const tokRes = await fetch(`${base}/v1.0/account/token?appId=${encodeURIComponent(String(DEYE_APP_ID).trim())}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         appSecret: String(DEYE_APP_SECRET).trim(),
         email: String(DEYE_EMAIL).trim(),
-        password: passwordValue
+        password: sha256Pass
       })
     });
-    return r.json();
-  }
-
-  try {
-    let tokenData = await requestToken(sha256Pass);
-    let accessToken = tokenData?.accessToken || tokenData?.data?.accessToken;
-
-    // Отключён второй запрос с открытым паролем, чтобы не ловить блокировку 10 минут
+    const tokData = await tokRes.json();
+    const accessToken = tokData?.accessToken || tokData?.data?.accessToken;
 
     if (!accessToken) {
-      return res.status(502).json({
-        configured: true,
-        error: `Не удалось получить токен Deye Cloud: ${tokenData?.msg || tokenData?.message || 'проверьте логин/пароль/ключи'}`,
-        details: tokenData
-      });
+      return res.status(502).json({ configured: true, error: 'Нет токена', tokData });
     }
 
+    const sn = String(DEYE_DEVICE_SN).trim();
     const devRes = await fetch(`${base}/v1.0/device/latest`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${accessToken}`
       },
-      body: JSON.stringify({ deviceSnList: [String(DEYE_DEVICE_SN).trim()] })
+      body: JSON.stringify({ deviceSnList: [sn] })
     });
     const devData = await devRes.json();
     const device = devData?.deviceDataList?.[0] || devData?.data?.[0] || {};
-    const rawMap = Object.fromEntries(
-      (Array.isArray(device.dataList) ? device.dataList : []).map(item => [item.key, item.value])
-    );
+    const list = Array.isArray(device.dataList) ? device.dataList : [];
+    const rawMap = Object.fromEntries(list.map(i => [i.key, i.value]));
 
     const num = (...keys) => {
       for (const k of keys) {
@@ -96,12 +82,12 @@ export default async function handler(req, res) {
       batPower,
       upsPower,
       loadPower,
-      updatedAt: new Date().toISOString()
+      updatedAt: new Date().toISOString(),
+      debugCount: list.length,
+      debugMsg: devData?.msg || devData?.message || null,
+      debugKeys: list.slice(0, 15).map(i => `${i.key}=${i.value}`)
     });
   } catch (err) {
-    return res.status(500).json({
-      configured: true,
-      error: 'Ошибка запроса к Deye Cloud: ' + err.message
-    });
+    return res.status(500).json({ configured: true, error: err.message });
   }
 }
