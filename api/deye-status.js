@@ -10,10 +10,10 @@ export default async function handler(req, res) {
     DEYE_APP_SECRET,
     DEYE_EMAIL,
     DEYE_PASSWORD,
-    DEYE_DEVICE_SN
+    DEYE_STATION_ID = '62521326'
   } = process.env;
 
-  if (!DEYE_APP_ID || !DEYE_APP_SECRET || !DEYE_DEVICE_SN || !DEYE_EMAIL || !DEYE_PASSWORD) {
+  if (!DEYE_APP_ID || !DEYE_APP_SECRET || !DEYE_EMAIL || !DEYE_PASSWORD) {
     return res.status(200).json({ configured: false, error: 'Не заданы переменные DEYE_*' });
   }
 
@@ -42,59 +42,54 @@ export default async function handler(req, res) {
       'Authorization': `Bearer ${accessToken}`
     };
 
-    const sn = String(DEYE_DEVICE_SN).replace(/[^A-Za-z0-9_-]/g, '');
-    const devRes = await fetch(`${base}/v1.0/device/latest`, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ deviceSnList: [sn] })
-    });
-    const devData = await devRes.json();
-    const device = devData?.deviceDataList?.[0] || devData?.data?.[0] || {};
-    const list = Array.isArray(device.dataList) ? device.dataList : [];
+    const stationId = Number(String(DEYE_STATION_ID).trim()) || 62521326;
 
-    let devicesList = null;
-    let stationsList = null;
+    const [latestRes, listRes] = await Promise.all([
+      fetch(`${base}/v1.0/station/latest`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ stationId })
+      }),
+      fetch(`${base}/v1.0/station/list`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ page: 1, size: 20 })
+      })
+    ]);
 
-    if (list.length === 0) {
-      const [listRes, stRes] = await Promise.all([
-        fetch(`${base}/v1.0/device/list`, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({ page: 1, size: 20 })
-        }),
-        fetch(`${base}/v1.0/station/list`, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({ page: 1, size: 20 })
-        })
-      ]);
-      devicesList = await listRes.json();
-      stationsList = await stRes.json();
-    }
+    const latestData = await latestRes.json();
+    const listData = await listRes.json();
+    const station =
+      (Array.isArray(listData?.stationList)
+        ? listData.stationList.find(s => Number(s.id) === stationId) || listData.stationList[0]
+        : null) || {};
 
-    const rawMap = Object.fromEntries(list.map(i => [i.key, i.value]));
-    const num = (...keys) => {
-      for (const k of keys) {
-        if (rawMap[k] !== undefined && rawMap[k] !== null && rawMap[k] !== '') {
-          const v = Number(rawMap[k]);
-          if (!Number.isNaN(v)) return v;
+    const num = (...vals) => {
+      for (const v of vals) {
+        if (v !== undefined && v !== null && v !== '') {
+          const n = Number(v);
+          if (!Number.isNaN(n)) return n;
         }
       }
       return 0;
     };
 
-    const gridPower = num('GridPower', 'gridPower', 'TotalGridPower');
-    const gridVoltage = num('GridVoltage', 'gridVoltage', 'UAC', 'GridVoltageL1');
-    const pvPower = num('PVPower', 'pvPower', 'TotalPVPower', 'DCPower');
-    const genPower = num('GenPower', 'genPower', 'GeneratorPower');
-    const batPower = num('BatteryPower', 'batteryPower', 'BatPower');
-    const upsPower = num('UPSPower', 'upsPower', 'BackupPower', 'LoadPower');
-    const loadPower = num('HomeLoadPower', 'homeLoadPower', 'TotalLoadPower');
-    const soc = num('SOC', 'soc', 'BatterySOC');
-    const gridOnline = gridVoltage > 100 || Math.abs(gridPower) > 15;
+    const soc = num(latestData?.batterySOC, station?.batterySOC);
+    const pvPower = num(latestData?.generationPower, station?.generationPower);
+    const gridPower = num(latestData?.gridPower, latestData?.wirePower);
+    const batPower = num(latestData?.batteryPower);
+    const loadPower = num(latestData?.consumptionPower, latestData?.usePower);
+    const upsPower = num(latestData?.upsPower, latestData?.outputPower);
+    const genPower = num(latestData?.genPower, latestData?.generatorPower);
+    const gridVoltage = num(latestData?.gridVoltage);
+    const statusStr = String(latestData?.connectionStatus || station?.connectionStatus || '').toUpperCase();
+    const gridOnline = statusStr === 'NORMAL' || gridVoltage > 100 || Math.abs(gridPower) > 15;
 
     return res.status(200).json({
       configured: true,
+      stationId,
+      stationName: station?.name || 'Дом',
+      connectionStatus: statusStr || 'UNKNOWN',
       gridOnline,
       soc,
       gridPower,
@@ -104,12 +99,7 @@ export default async function handler(req, res) {
       batPower,
       upsPower,
       loadPower,
-      updatedAt: new Date().toISOString(),
-      debugCount: list.length,
-      debugMsg: devData?.msg || devData?.message || null,
-      debugLatest: list.length === 0 ? devData : undefined,
-      debugDevices: list.length === 0 ? devicesList : undefined,
-      debugStations: list.length === 0 ? stationsList : undefined
+      updatedAt: new Date().toISOString()
     });
   } catch (err) {
     return res.status(500).json({ configured: true, error: err.message });
