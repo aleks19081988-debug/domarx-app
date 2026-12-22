@@ -114,14 +114,7 @@
         </div>
         <button class="btn secondary" onclick="syncDeyeStatus(false)">Опросить Deye</button>
       </div>
-      <div class="row">
-        <button class="btn secondary" onclick="toggleGridStatus()">Ручной переключатель</button>
-        <button class="btn warn" onclick="sendTestAlert('planned_off')">Тест: за 15 мин откл.</button>
-        <button class="btn warn" onclick="sendTestAlert('planned_on')">Тест: скоро вкл.</button>
-        <button class="btn secondary" onclick="requestNotifPermission()">Уведомления</button>
       </div>
-      <div id="alertBanner" class="muted" style="margin-top: 10px;">Оповещения готовы. Нажмите «Уведомления» для разрешения пушей в браузере.</div>
-    </div>
 
     <div class="card">
       <div class="card-title">
@@ -186,8 +179,7 @@
       <div id="rawSourceLine" class="muted" style="margin-top: 8px; font-size: 12px;"></div>
       <div class="row" style="margin-top: 12px;">
         <button id="syncBtn" class="btn" onclick="syncScheduleFromTelegram()">Обновить из Telegram</button>
-        <button class="btn secondary" onclick="switchTab('schedule')">Ввести вручную</button>
-      </div>
+        </div>
     </div>
   </section>
 
