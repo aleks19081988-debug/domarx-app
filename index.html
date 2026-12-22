@@ -1,127 +1,4 @@
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Domarx — Умный дом</title>
-  <link rel="manifest" href="manifest.json" />
-  <meta name="theme-color" content="#93c5fd" />
-  <link rel="icon" href="icon.svg" type="image/svg+xml" />
-  <style>
-    :root {
-      --bg-grad: linear-gradient(180deg, #9ecbff 0%, #84bbf9 100%);
-      --card: #f8fbff;
-      --card-2: #e6f0fd;
-      --text: #172536;
-      --muted: #475569;
-      --sky: #1d4ed8;
-      --gold: #fbbf24;
-      --ok: #15803d;
-      --ok-bg: rgba(34, 197, 94, 0.18);
-      --err: #b91c1c;
-      --err-bg: rgba(239, 68, 68, 0.16);
-      --border: rgba(23, 37, 54, 0.14);
-    }
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    body {
-      margin: 0; min-height: 100vh;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-      background: var(--bg-grad); color: var(--text); padding-bottom: 84px;
-    }
-    .topbar {
-      position: sticky; top: 0; z-index: 20;
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 12px 16px; background: rgba(147, 197, 253, 0.92);
-      backdrop-filter: blur(10px); border-bottom: 1px solid var(--border);
-    }
-    .brand { display: flex; align-items: center; gap: 10px; }
-    .brand img { width: 38px; height: 38px; border-radius: 10px; border: 1.5px solid var(--text); }
-    .brand-title { font-weight: 800; font-size: 17px; letter-spacing: 0.4px; }
-    .brand-sub { font-size: 12px; color: var(--muted); }
-    .pill {
-      font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 999px;
-      background: var(--card); color: var(--text); border: 1px solid var(--border);
-    }
-    .container { max-width: 680px; margin: 0 auto; padding: 14px 16px; display: none; }
-    .container.active { display: block; }
-    .card {
-      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
-      padding: 16px; margin-bottom: 14px; box-shadow: 0 6px 18px rgba(23, 37, 54, 0.08);
-    }
-    .card-title { font-size: 15px; font-weight: 700; margin: 0 0 10px; display: flex; align-items: center; justify-content: space-between; }
-    .status-banner {
-      display: flex; align-items: center; justify-content: space-between; gap: 12px;
-      padding: 14px; border-radius: 12px; background: var(--card-2); margin-bottom: 12px; border: 1px solid var(--border);
-    }
-    .status-main { font-size: 18px; font-weight: 700; }
-    .status-note { font-size: 13px; color: var(--muted); margin-top: 3px; }
-    .btn {
-      appearance: none; border: none; border-radius: 10px; padding: 9px 13px;
-      font-size: 13px; font-weight: 700; cursor: pointer; color: #ffffff; background: var(--sky);
-    }
-    .btn:disabled { opacity: 0.6; cursor: wait; }
-    .btn.secondary { background: var(--card-2); color: var(--text); border: 1px solid var(--border); }
-    .btn.warn { background: var(--gold); color: var(--text); }
-    .row { display: flex; flex-wrap: wrap; gap: 8px; }
-    .slot-list { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
-    .slot {
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 10px 12px; border-radius: 10px; background: var(--card-2); border: 1px solid var(--border); font-size: 14px;
-    }
-    .badge { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 6px; background: rgba(251, 191, 36, 0.28); color: var(--text); }
-    .badge.ok { background: var(--ok-bg); color: var(--ok); }
-    .badge.off { background: var(--err-bg); color: var(--err); }
-    .flow-wrap { width: 100%; background: var(--card-2); border: 1px solid var(--border); border-radius: 14px; padding: 8px; }
-    .flow-svg { width: 100%; height: auto; display: block; }
-    .flow-line { stroke: #94a3b8; stroke-width: 2.5; fill: none; stroke-linecap: round; }
-    .flow-line.active { stroke: #2563eb; stroke-dasharray: 6 6; animation: dash 1.2s linear infinite; }
-    @keyframes dash { to { stroke-dashoffset: -12; } }
-    textarea {
-      width: 100%; background: var(--card-2); color: var(--text); border: 1px solid var(--border);
-      border-radius: 10px; padding: 10px; font-size: 13px; margin-top: 6px;
-    }
-    .muted { color: var(--muted); font-size: 13px; }
-    .bottom-nav {
-      position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(2, 1fr);
-      background: rgba(147, 197, 253, 0.96); backdrop-filter: blur(10px); border-top: 1px solid var(--border); z-index: 30;
-    }
-    .nav-btn { background: none; border: none; color: var(--muted); padding: 12px 6px; font-size: 13px; font-weight: 700; cursor: pointer; }
-    .nav-btn.active { color: var(--text); background: rgba(255, 255, 255, 0.45); }
-  </style>
-</head>
-<body>
-  <div class="topbar">
-    <div class="brand">
-      <img src="icon.svg" alt="Domarx" />
-      <div>
-        <div class="brand-title">DOMARX</div>
-        <div class="brand-sub">Очередь 4.2 · Deye 10 кВт</div>
-      </div>
-    </div>
-    <span id="clockPill" class="pill">--:--</span>
-  </div>
-
-  <section id="tab-home" class="container active">
-    <div class="card">
-      <div class="card-title">
-        <span>Состояние света и сети</span>
-        <span id="gridBadge" class="badge ok">СЕТЬ ЕСТЬ</span>
-      </div>
-      <div class="status-banner">
-        <div>
-          <div id="gridMainText" class="status-main">Питание от городской сети</div>
-          <div id="gridSubText" class="status-note">Deye 10 кВт · Очередь 4.2</div>
-        </div>
-        <button class="btn secondary" onclick="syncDeyeStatus(false)">Опросить Deye</button>
-      </div>
-      <div class="row">
-        <button class="btn secondary" onclick="toggleGridStatus()">Ручной переключатель</button>
-        <button class="btn warn" onclick="sendTestAlert('planned_off')">Тест: за 15 мин откл.</button>
-        <button class="btn warn" onclick="sendTestAlert('planned_on')">Тест: скоро вкл.</button>
-        <button class="btn secondary" onclick="requestNotifPermission()">Уведомления</button>
-      </div>
-      <div id="alertBanner" class="muted" style="margin-top: 10px;">Оповещения готовы. Нажмите «Уведомления» для разрешения пушей в браузере.</div>
-    </div>
+</div>
 
     <div class="card">
       <div class="card-title">
@@ -185,9 +62,7 @@
       <div id="scheduleList" class="slot-list"></div>
       <div id="rawSourceLine" class="muted" style="margin-top: 8px; font-size: 12px;"></div>
       <div class="row" style="margin-top: 12px;">
-        <button id="syncBtn" class="btn" onclick="syncScheduleFromTelegram()">Обновить из Telegram</button>
-        <button class="btn secondary" onclick="switchTab('schedule')">Ввести вручную</button>
-      </div>
+        </div>
     </div>
   </section>
 
@@ -220,8 +95,7 @@
 
   <nav class="bottom-nav">
     <button class="nav-btn active" data-tab="home" onclick="switchTab('home')">Главная</button>
-    <button class="nav-btn" data-tab="schedule" onclick="switchTab('schedule')">График 4.2</button>
-  </nav>
+    </nav>
 
   <script>
     const DEFAULT_SLOTS = [{ start: '08:00', end: '12:00' }, { start: '18:00', end: '22:00' }];
